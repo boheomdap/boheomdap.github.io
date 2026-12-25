@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>내 요리 레시피 북</title>
+<style>
+:root {
+  --ground: #F6F7F9;
+  --card: #FFFFFF;
+  --fill: #EEF0F3;
+  --text: #111214;
+  --quiet: #5F6570;
+  --faint: #8E95A0;
+  --key: #111214;
+  --on-key: #FFFFFF;
+  --ok: #03974A;
+  --ig: #C13584;
+  --yt: #D93025;
+  --nv: #03974A;
+  --bl: #0077B6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #101114;
+    --card: #1B1D22;
+    --fill: rgba(255,255,255,.08);
+    --text: #F4F5F7;
+    --quiet: #B6BAC4;
+    --faint: #7E8490;
+    --key: #F4F5F7;
+    --on-key: #111214;
+    --ok: #3DD68C;
+    --ig: #F272B6;
+    --yt: #FF7B72;
+    --nv: #3DD68C;
+    --bl: #58B4FF;
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--ground);
+  color: var(--text);
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+.wrap {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 18px 16px calc(32px + env(safe-area-inset-bottom));
+}
+header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+h1 { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; }
+.sub { margin: 4px 0 0; font-size: 13px; color: var(--quiet); }
+.stat-badge {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--quiet);
+  background: var(--card);
+  padding: 7px 11px;
+  border-radius: 999px;
+}
+.search-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--ground);
+  padding: 6px 0 10px;
+}
+.search-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+  appearance: none;
+}
+.search-input::placeholder { color: var(--faint); }
+.search-input:focus { box-shadow: 0 0 0 2px var(--key); }
+.chips-row {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 4px 0 12px;
+  scrollbar-width: none;
+}
+.chips-row::-webkit-scrollbar { display: none; }
+.chip {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  appearance: none;
+}
+.chip:active { transform: scale(.97); }
+.chip.active { background: var(--key); color: var(--on-key); font-weight: 600; }
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 680px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+.card {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--text);
+  padding: 16px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font: inherit;
+  transition: transform 120ms ease-out;
+  appearance: none;
+}
+.card:active { transform: scale(.98); }
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.card-title { font-size: 16px; font-weight: 700; line-height: 1.3; }
+.done-tag {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ok);
+  background: var(--fill);
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+.meta { font-size: 13px; color: var(--quiet); }
+.preview {
+  font-size: 13px;
+  color: var(--faint);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.empty { text-align: center; padding: 48px 16px; color: var(--quiet); font-size: 14px; }
+
+/* Sheet */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0,0,0,.45);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+.overlay.open { display: flex; }
+.sheet {
+  width: 100%;
+  max-width: 720px;
+  max-height: 90dvh;
+  background: var(--ground);
+  border-radius: 24px 24px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(0,0,0,.18);
+}
+@media (min-width: 760px) {
+  .overlay { align-items: center; padding: 24px; }
+  .sheet { border-radius: 24px; max-height: 86dvh; }
+}
+.sheet-head {
+  background: var(--card);
+  padding: 18px 18px 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sheet-title { margin: 0; font-size: 19px; line-height: 1.3; }
+.sheet-sub { margin: 5px 0 0; font-size: 13px; color: var(--quiet); }
+.close-btn {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+}
+.sheet-actions {
+  background: var(--card);
+  padding: 0 18px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.act-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.act-btn.on { background: var(--key); color: var(--on-key); }
+.sheet-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 14px 16px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sec-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--quiet);
+  margin: 6px 4px 2px;
+}
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 11px 14px;
+  background: var(--card);
+  border-radius: 14px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.chk {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.5px solid var(--quiet);
+  background: transparent;
+  appearance: none;
+  margin-top: 1px;
+  position: relative;
+  cursor: pointer;
+}
+.chk:checked {
+  background: var(--key);
+  border-color: var(--key);
+}
+.chk:checked::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--on-key);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.check-row.checked span { color: var(--faint); text-decoration: line-through; }
+.link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  padding: 11px 14px;
+  background: var(--card);
+  border-radius: 14px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 14px;
+}
+.link-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.link-num { flex: 0 0 auto; min-width: 24px; font-size: 12px; color: var(--faint); }
+.link-label { font-weight: 600; }
+.link-sub { font-size: 12px; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-ig { color: var(--ig); }
+.p-yt { color: var(--yt); }
+.p-nv { color: var(--nv); }
+.p-bl { color: var(--bl); }
+.link-open { flex: 0 0 auto; font-size: 12px; font-weight: 600; color: var(--quiet); background: var(--fill); padding: 5px 10px; border-radius: 999px; }
+.more-btn {
+  min-height: 46px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>내 요리 레시피 북</h1>
+      <p class="sub">나만 보는 레시피 · 칵테일 · 술 시음 메모</p>
+    </div>
+    <div class="stat-badge" id="statBadge"></div>
+  </header>
+
+  <div class="search-wrap">
+    <input id="searchInput" class="search-input" type="search" placeholder="요리명, 재료, 칵테일, 술 이름 검색" autocomplete="off">
+  </div>
+
+  <div class="chips-row" id="chips"></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>조건에 맞는 레시피가 없어요.</div>
+</div>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div style="min-width:0">
+        <h2 class="sheet-title" id="sheetTitle"></h2>
+        <p class="sheet-sub" id="sheetSub"></p>
+      </div>
+      <button class="close-btn" id="closeSheet" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-actions" id="sheetActions"></div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+  const DATA = window.RECIPE_DATA;
+  const items = DATA.items || [];
+  const PLAT_META = {
+    instagram: { label: '인스타그램', cls: 'p-ig' },
+    youtube: { label: '유튜브', cls: 'p-yt' },
+    naver_map: { label: '네이버지도', cls: 'p-nv' },
+    blog: { label: '네이버 블로그', cls: 'p-bl' },
+    kakao_map: { label: '카카오맵', cls: 'p-nv' },
+    facebook: { label: '페이스북', cls: '' },
+    web: { label: '웹 링크', cls: '' },
+  };
+  const CATS = ['전체','요리 레시피','칵테일','술·시음 메모','텍스트 있음','해봄'];
+  let activeCat = '전체';
+  let query = '';
+  let current = null;
+  let linkLimit = 40;
+
+  const $ = id => document.getElementById(id);
+  $('statBadge').textContent = `${DATA.totalCollections}개 모음 · ${DATA.totalLinks.toLocaleString()}개 링크`;
+
+  function isDone(id){ return localStorage.getItem('done_' + id) === '1'; }
+  function setDone(id, v){
+    if (v) localStorage.setItem('done_' + id, '1');
+    else localStorage.removeItem('done_' + id);
+  }
+  function isChk(id, i){ return localStorage.getItem(`chk_${id}_${i}`) === '1'; }
+  function setChk(id, i, v){
+    if (v) localStorage.setItem(`chk_${id}_${i}`, '1');
+    else localStorage.removeItem(`chk_${id}_${i}`);
+  }
+
+  function buildChips(){
+    const el = $('chips');
+    el.innerHTML = '';
+    for (const c of CATS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (activeCat === c ? ' active' : '');
+      b.textContent = c;
+      b.onclick = () => { activeCat = c; buildChips(); render(); };
+      el.appendChild(b);
+    }
+  }
+
+  $('searchInput').addEventListener('input', e => {
+    query = e.target.value.trim().toLowerCase();
+    render();
+  });
+
+  function render(){
+    const list = items.filter(it => {
+      if (activeCat === '텍스트 있음' && !it.lines.length) return false;
+      else if (activeCat === '해봄' && !isDone(it.id)) return false;
+      else if (!['전체','텍스트 있음','해봄'].includes(activeCat) && it.cat !== activeCat) return false;
+      if (query) {
+        const hay = (it.title + ' ' + it.cat + ' ' + it.lines.join(' ')).toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+    const grid = $('grid');
+    grid.innerHTML = '';
+    $('empty').hidden = list.length > 0;
+    for (const it of list) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'card';
+      const done = isDone(it.id);
+      const parts = [it.cat];
+      if (it.lines.length) parts.push(`메모 ${it.lines.length}줄`);
+      if (it.linkCount) parts.push(`링크 ${it.linkCount}개`);
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="card-title">${esc(it.title)}</div>
+          ${done ? '<span class="done-tag">해봄</span>' : ''}
+        </div>
+        <div class="meta">${parts.join(' · ')}</div>
+        ${it.lines.length ? `<div class="preview">${esc(it.lines.slice(0,2).join(' / '))}</div>` : ''}
+      `;
+      card.onclick = () => openSheet(it);
+      grid.appendChild(card);
+    }
+  }
+
+  function openSheet(it){
+    current = it;
+    linkLimit = 40;
+    $('sheetTitle').textContent = it.title;
+    $('sheetSub').textContent = `${it.cat} · 메모 ${it.lines.length}줄 · 링크 ${it.linkCount}개`;
+    renderSheet();
+    $('overlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeSheet(){
+    $('overlay').classList.remove('open');
+    document.body.style.overflow = '';
+    current = null;
+    render();
+  }
+  $('closeSheet').onclick = closeSheet;
+  $('overlay').addEventListener('click', e => { if (e.target === $('overlay')) closeSheet(); });
+
+  function renderSheet(){
+    const it = current;
+    if (!it) return;
+    const acts = $('sheetActions');
+    acts.innerHTML = '';
+    const doneBtn = document.createElement('button');
+    doneBtn.type = 'button';
+    const d = isDone(it.id);
+    doneBtn.className = 'act-btn' + (d ? ' on' : '');
+    doneBtn.textContent = d ? '해봄 완료 ✓' : '해봄 표시하기';
+    doneBtn.onclick = () => { setDone(it.id, !isDone(it.id)); renderSheet(); };
+    acts.appendChild(doneBtn);
+
+    if (it.linkCount > 0) {
+      const a = document.createElement('a');
+      a.className = 'act-btn';
+      a.href = `prompt:내 요리 레시피 북의 '${it.title}' 링크 중 텍스트 정리되는 것들 뽑아 줘.`;
+      a.textContent = '텍스트 정리 요청';
+      acts.appendChild(a);
+    }
+
+    const body = $('sheetBody');
+    body.innerHTML = '';
+    if (it.lines.length) {
+      const lbl = document.createElement('div');
+      lbl.className = 'sec-label';
+      lbl.textContent = '재료 · 메모 체크리스트';
+      body.appendChild(lbl);
+      it.lines.forEach((line, idx) => {
+        const row = document.createElement('label');
+        const checked = isChk(it.id, idx);
+        row.className = 'check-row' + (checked ? ' checked' : '');
+        row.innerHTML = `<input type="checkbox" class="chk" ${checked ? 'checked' : ''}><span>${esc(line)}</span>`;
+        const box = row.querySelector('input');
+        box.onchange = () => {
+          setChk(it.id, idx, box.checked);
+          row.classList.toggle('checked', box.checked);
+        };
+        body.appendChild(row);
+      });
+    }
+
+    if (it.links.length) {
+      const lbl = document.createElement('div');
+      lbl.className = 'sec-label';
+      lbl.textContent = `저장된 레시피 링크 (${it.links.length}개)`;
+      body.appendChild(lbl);
+      it.links.slice(0, linkLimit).forEach((lk, idx) => {
+        const m = PLAT_META[lk.p] || PLAT_META.web;
+        const a = document.createElement('a');
+        a.className = 'link-row';
+        a.href = lk.u;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.innerHTML = `
+          <div class="link-left">
+            <span class="link-num">${idx + 1}</span>
+            <div style="min-width:0">
+              <div class="link-label ${m.cls}">${m.label}</div>
+              <div class="link-sub">${esc(shortUrl(lk.u))}</div>
+            </div>
+          </div>
+          <span class="link-open">열기</span>
+        `;
+        body.appendChild(a);
+      });
+      if (it.links.length > linkLimit) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'more-btn';
+        more.textContent = `더 보기 (${it.links.length - linkLimit}개 남음)`;
+        more.onclick = () => { linkLimit += 60; renderSheet(); };
+        body.appendChild(more);
+      }
+    }
+  }
+
+  function shortUrl(u){
+    try {
+      const x = new URL(u);
+      return (x.hostname.replace(/^www\./,'') + x.pathname).slice(0, 48);
+    } catch { return u.slice(0, 48); }
+  }
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  buildChips();
+  render();
+})();
+</script>
+</body>
+</html>
